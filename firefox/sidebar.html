@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>题库对照助手</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="sidebar.mjs"></script>
+</head>
+<body class="sidebar">
+  <header>
+    <h1>题库对照助手</h1>
+    <label class="sidebar-toggle"><input id="sidebar-enabled" type="checkbox" role="switch" checked> 常驻侧栏</label>
+  </header>
+  <main>
+    <section class="bank" aria-label="本地题库">
+      <span id="bank-status">正在读取题库…</span>
+      <button id="open-import" type="button">导入题库</button>
+    </section>
+    <fieldset id="mode" class="mode" disabled>
+      <legend>答题模式</legend>
+      <label><input type="radio" name="mode" value="manual" checked> 手动显示</label>
+      <label><input type="radio" name="mode" value="auto"> 自动勾选</label>
+    </fieldset>
+    <button id="scan" class="primary" type="button" disabled>显示匹配答案</button>
+    <p id="page-status" class="status" role="status"></p>
+    <section id="page-results" class="results" aria-label="页面匹配结果"></section>
+    <section class="ocr-panel" aria-label="截图查题">
+      <div class="ocr-actions">
+        <button id="capture" type="button">框选截图查答案</button>
+        <label class="file-button">选择图片<input id="ocr-file" type="file" accept="image/*" aria-label="选择截图图片"></label>
+      </div>
+      <p class="note">也可粘贴已截好的题目图片。</p>
+      <p id="ocr-status" class="status" role="status"></p>
+      <section id="ocr-results" class="results" aria-label="截图匹配结果"></section>
+    </section>
+    <form id="search-form">
+      <label for="query">按题干查询</label>
+      <textarea id="query" rows="2" maxlength="700" placeholder="粘贴题干，或在网页选中文字后右键识别"></textarea>
+      <button id="search" class="secondary" type="submit" disabled>查询题库</button>
+    </form>
+    <p id="query-status" class="status" role="status"></p>
+    <section id="query-results" class="results" aria-label="题干查询结果"></section>
+  </main>
+</body>
+</html>
