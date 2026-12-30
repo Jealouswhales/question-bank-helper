@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "题库对照助手",
+  "description": "导入 PDF 或 JSON 题库，支持划词查询、截图识别、侧栏显示和自动勾选。",
+  "version": "1.2.6",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextMenus",
+    "sidePanel"
+  ],
+  "action": {
+    "default_title": "打开题库对照助手侧栏"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "minimum_chrome_version": "141",
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidebar.html"
+  },
+  "icons": {
+    "48": "icons/48.png",
+    "96": "icons/96.png"
+  }
+}
