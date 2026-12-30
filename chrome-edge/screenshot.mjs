@@ -14,36 +14,62 @@ async function readCircledOptions(worker, strip, failure) {
   });
 }
 
-export async function recognizeScreenshot(blob, api, onProgress = () => {}, strip = null) {
+// Reuse one worker per language configuration while the sidebar is open.
+// Serialize requests because OCR settings and progress callbacks belong to a job.
+const ocrWorkers = new Map();
+let ocrQueue = Promise.resolve();
+
+async function getOcrWorker(api, singleLine, progress) {
+  const language = singleLine ? 'chi_sim' : 'chi_sim+eng';
+  let slot = ocrWorkers.get(language);
+  if (slot) { slot.progress = progress; return slot; }
   const { default: { createWorker } } = await import('./ocr/tesseract.esm.min.js');
-  let reportError;
-  const failure = new Promise((_, reject) => { reportError = reject; });
-  const opening = createWorker('chi_sim+eng', 1, {
-    workerBlobURL: false,
-    workerPath: api.runtime.getURL('ocr/worker.min.js'),
-    corePath: api.runtime.getURL('ocr/tesseract-core-lstm.js'),
-    langPath: api.runtime.getURL('ocr/lang'),
-    gzip: false,
-    cacheMethod: 'none',
-    logger: message => { if (message.status === 'recognizing text') onProgress(message.progress); },
-    errorHandler: error => reportError(new Error(String(error)))
-  });
-  let worker;
+  slot = { progress, worker: null, reject: null };
+  slot.failure = new Promise((_, reject) => { slot.reject = reject; });
+  slot.failure.catch(() => {});
+  ocrWorkers.set(language, slot);
   try {
-    worker = await Promise.race([opening, failure]);
-    const { data: { text } } = await Promise.race([worker.recognize(blob), failure]);
-    let choices;
-    if (strip) {
-      try {
-        choices = await readCircledOptions(worker, strip, failure);
-      } catch {
-        // Keep the ordinary OCR output if the additional recognition is unavailable.
-      }
-    }
-    return { text, choices };
-  } finally {
-    if (worker) await worker.terminate();
+    slot.worker = await Promise.race([createWorker(language, 1, {
+      workerBlobURL: false,
+      workerPath: api.runtime.getURL('ocr/worker.min.js'),
+      corePath: api.runtime.getURL('ocr/tesseract-core-lstm.js'),
+      langPath: api.runtime.getURL('ocr/lang'),
+      gzip: false,
+      cacheMethod: 'none',
+      logger: message => { if (message.status === 'recognizing text') slot.progress(message.progress); },
+      errorHandler: error => slot.reject(new Error(String(error)))
+    }), slot.failure]);
+    return slot;
+  } catch (error) {
+    ocrWorkers.delete(language);
+    throw error;
   }
+}
+
+export function recognizeScreenshot(blob, api, onProgress = () => {}, strip = null, singleLine = false) {
+  const run = async () => {
+    const language = singleLine ? 'chi_sim' : 'chi_sim+eng';
+    const slot = await getOcrWorker(api, singleLine, onProgress);
+    const { worker, failure } = slot;
+    try {
+      // Circled-option recognition changes both settings; reset for each job.
+      await Promise.race([worker.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: singleLine ? '7' : '3' }), failure]);
+      const { data: { text } } = await Promise.race([worker.recognize(blob), failure]);
+      let choices;
+      if (strip) {
+        try { choices = await readCircledOptions(worker, strip, failure); }
+        catch { /* Ordinary OCR is still useful. */ }
+      }
+      return { text, choices };
+    } catch (error) {
+      ocrWorkers.delete(language);
+      await worker.terminate().catch(() => {});
+      throw error;
+    } finally { slot.progress = () => {}; }
+  };
+  const task = ocrQueue.then(run, run);
+  ocrQueue = task.catch(() => {});
+  return task;
 }
 
 function regionPixels(region, bitmap) {
@@ -57,7 +83,7 @@ function regionPixels(region, bitmap) {
   return { x, y, width: right - x, height: bottom - y };
 }
 
-function clarifyLightScreenshot(context, width, height) {
+export function clarifyLightScreenshot(context, width, height) {
   const image = context.getImageData(0, 0, width, height);
   const { data } = image;
   let samples = 0;

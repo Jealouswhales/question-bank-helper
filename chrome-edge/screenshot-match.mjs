@@ -81,14 +81,23 @@ function verifyOptions(row, observed, ocr) {
   const keys = expected.map(key);
   const candidates = observed.map(item => {
     if (item.unverified) return null;
-    const direct = key(item.text);
+    const direct = key(ocr ? item.text.replace(/^[|丨]\s*(?=\p{Script=Han})/u, '') : item.text);
     const withoutGraphic = ocr && !item.label ? key(item.text.replace(/^[A-Za-z0-9()]{1,5}\s+(?=\p{Script=Han})/u, '')) : direct;
     const choices = keys.flatMap((value, index) => {
       if (value === direct || value === withoutGraphic) return [{ index, label: item.label }];
       if (item.originalText && value === key(item.originalText)) return [{ index, label: '' }];
       return [];
     });
-    return choices.length === 1 ? choices[0] : null;
+    if (choices.length === 1) return choices[0];
+    if (ocr && !choices.length && direct.length >= 12) {
+      const similar = keys.flatMap((value, index) => {
+        const a = [...value], b = [...direct];
+        return a.length === b.length && a.filter((char, i) => char !== b[i]).length === 1
+          ? [{ index, label: item.label, fuzzy: true }] : [];
+      });
+      if (similar.length === 1) return similar[0];
+    }
+    return null;
   });
   const positions = new Set();
   const choices = observed.map((item, position) => {
@@ -97,7 +106,7 @@ function verifyOptions(row, observed, ocr) {
       return { label: item.label, text: item.text, unverified: true };
     }
     positions.add(position);
-    return { label: candidate.label, text: expected[candidate.index] };
+    return { label: candidate.label, text: expected[candidate.index], fuzzy: Boolean(candidate.fuzzy) };
   });
   const full = known.length > 0 && positions.size === known.length && positions.size === observed.length;
   if (ocr && full && choices.length >= 3 && choices.filter(choice => !choice.label).length === 1 &&

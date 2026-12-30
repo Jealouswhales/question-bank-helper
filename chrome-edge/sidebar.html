@@ -13,16 +13,29 @@
     <label class="sidebar-toggle"><input id="sidebar-enabled" type="checkbox" role="switch" checked> 常驻侧栏</label>
   </header>
   <main>
+    <nav aria-label="功能切换"><button id="show-questions" type="button">刷题</button> <button id="show-course" type="button">课程</button></nav>
+    <section id="course-panel" hidden aria-label="课程助手">
+      <p class="note">打开课程视频页面后使用。</p>
+      <label for="course-speed">播放速度</label>
+      <select id="course-speed"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+      <label><input id="course-continuous" type="checkbox"> 播完切换下一节视频</label>
+      <button id="course-start" type="button">播放当前视频</button>
+      <button id="course-pause" type="button">暂停</button>
+      <p id="course-status" class="status" role="status"></p>
+    </section>
+    <div id="question-panel">
     <section class="bank" aria-label="本地题库">
       <span id="bank-status">正在读取题库…</span>
       <button id="open-import" type="button">导入题库</button>
     </section>
+    <details><summary>快捷键设置</summary><div id="shortcut-settings"></div><p class="note">在题目页面使用；输入框内不会触发。每个功能设置一个字母或数字，留空关闭。</p></details>
     <fieldset id="mode" class="mode" disabled>
       <legend>答题模式</legend>
       <label><input type="radio" name="mode" value="manual" checked> 手动显示</label>
       <label><input type="radio" name="mode" value="auto"> 自动勾选</label>
     </fieldset>
     <button id="scan" class="primary" type="button" disabled>显示匹配答案</button>
+    <label><input id="submit-after-select" type="checkbox"> 一并提交</label>
     <p id="page-status" class="status" role="status"></p>
     <section id="page-results" class="results" aria-label="页面匹配结果"></section>
     <section class="ocr-panel" aria-label="截图查题">
@@ -41,6 +54,7 @@
     </form>
     <p id="query-status" class="status" role="status"></p>
     <section id="query-results" class="results" aria-label="题干查询结果"></section>
+    </div>
   </main>
 </body>
 </html>

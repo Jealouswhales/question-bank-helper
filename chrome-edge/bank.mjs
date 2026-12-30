@@ -14,6 +14,7 @@ const punctuation = { '，': ',', '。': '.', '？': '?', '！': '!', '；': ';'
 
 function textKey(text) {
   return normalize(text).replace(/[，。？！；：（）“”‘’．]/g, char => punctuation[char])
+    .replace(/戶/g, '户')
     .replace(/(?<=\p{Script=Han}) (?=[\p{Script=Han}\p{P}\d])|(?<=[\p{P}\d]) (?=\p{Script=Han})/gu, '');
 }
 
@@ -38,7 +39,11 @@ function fillKey(text) {
 }
 
 function screenshotKey(text) {
-  return stem(normalize(text).replace(/[“”‘’"'`´]/gu, '')).replace(/\s*(?:[_＿]+|[—–]{2,})\s*$/u, '').trimEnd();
+  return stem(normalize(text).replace(/[“”‘’"'`´]/gu, '')
+    .replace(/人类和干涉/gu, '人类干涉')
+    .replace(/[_＿]+\s*[。.]?(?=\s*[,，])/gu, '____')
+    .replace(/[_＿]+/gu, '____'))
+    .replace(/\s*(?:[_＿]+|[—–]{2,})\s*$/u, '').trimEnd();
 }
 
 export function isFillQuestion(row) {
@@ -164,9 +169,16 @@ export function similarQuestions(bank, query) {
   const ranked = bank.map(row => {
     const words = bigrams(row.key);
     const common = [...needles].filter(word => words.has(word)).length;
-    return { row, score: 2 * common / (needles.size + words.size) };
+    const base = Math.max(2 * common / (needles.size + words.size), needles.size ? common / needles.size * 0.85 : 0);
+    const clean = value => value.replace(/[\s_＿\p{P}]/gu, '');
+    const a = [...clean(key)], b = [...clean(row.key)];
+    let prefix = 0;
+    while (prefix < Math.min(a.length, b.length) && a[prefix] === b[prefix]) prefix++;
+    const lengthRatio = Math.min(a.length, b.length) / Math.max(a.length, b.length, 1);
+    const bonus = prefix >= 2 ? Math.min(prefix, 8) / 8 * 0.15 * lengthRatio : 0;
+    return { row, score: base + bonus };
   });
-  return ranked.filter(entry => entry.score >= 0.45)
+  return ranked.filter(entry => entry.score >= 0.25)
     .sort((a, b) => b.score - a.score).slice(0, 4).map(entry => entry.row);
 }
 
@@ -175,9 +187,9 @@ function signature(values) {
 }
 
 export function choiceKeyFor(row) {
-  const truth = signature(Object.values(row.options).map(textKey)) === signature(['正确', '错误']);
+  const truth = signature(Object.values(row.options).map(textKey)) === signature(['正确', '错误']) || (!Object.keys(row.options).length && row.texts.length === 1 && /^(?:正确|错误|对|错|对的|错的|是|否|√|✓|×|✗)$/u.test(textKey(row.texts[0])));
   return text => {
-    const key = textKey(text);
+    const key = textKey(text).replace(/[.!?;]+$/u, '');
     if (truth && /^(?:正确|对|对的|是|√|✓)$/u.test(key)) return '正确';
     if (truth && /^(?:错误|错|错的|否|×|✗)$/u.test(key)) return '错误';
     return key;
@@ -206,7 +218,7 @@ export function answerForPage(rows, choices) {
     if (options.length && signature(options) !== signature(available)) continue;
     const answers = row.texts.map(key);
     if (!answers.length || new Set(answers).size !== answers.length ||
-        answers.some(text => available.filter(option => option === text).length !== 1)) return null;
+        answers.some(text => available.filter(option => option === text).length !== 1)) continue;
     matches.push({ row, indexes: answers.map(text => available.indexOf(text)) });
   }
   return matches.length && matches.every(match => signature(match.indexes) === signature(matches[0].indexes)) ? matches[0] : null;
